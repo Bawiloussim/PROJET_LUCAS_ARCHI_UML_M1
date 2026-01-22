@@ -1,0 +1,285 @@
+@startuml Diagramme_Contexte
+left to right direction
+
+actor "Étudiant" as Etu
+actor "Enseignant" as Ens
+actor "Responsable de Formation" as Resp
+actor "Administrateur Scolarité" as Admin
+actor "Système de Notification" as Notif
+
+rectangle "Système de Gestion des Notes (SGN)" {
+
+}
+
+Etu --> SGN : Consulter notes
+SGN --> Etu : Relevés / Notifications
+
+Ens --> SGN : Saisir notes
+SGN --> Ens : Listes / Historiques
+
+Resp --> SGN : Lancer délibération
+SGN --> Resp : PV / Statistiques
+
+Admin --> SGN : Gérer référentiels
+SGN --> Admin : Rapports
+
+SGN --> Notif : Données notifications
+@enduml
+
+
+@startuml Diagramme_Global_Cas_Utilisation
+left to right direction
+
+actor Étudiant
+actor Enseignant
+actor "Responsable de Module" as RM
+actor "Responsable de Formation" as RF
+actor "Administrateur Scolarité" as Admin
+
+rectangle SGN {
+
+  package "Gestion pédagogique" {
+    usecase (UC_Saisir) as "Saisir notes"
+    usecase (UC_Valider) as "Valider notes"
+    usecase (UC_Calculer) as "Calculer moyennes"
+  }
+
+  package "Délibération" {
+    usecase (UC_Deliberer) as "Lancer délibération"
+    usecase (UC_Compenser) as "Appliquer compensation"
+    usecase (UC_PV) as "Générer PV"
+  }
+
+  package "Consultation" {
+    usecase (UC_Consulter) as "Consulter notes"
+    usecase (UC_Telecharger) as "Télécharger relevé"
+  }
+
+  package "Administration" {
+    usecase (UC_GerEtu) as "Gérer étudiants"
+    usecase (UC_GerMod) as "Gérer modules"
+  }
+}
+
+Enseignant --> UC_Saisir
+RM --> UC_Valider
+RF --> UC_Deliberer
+Étudiant --> UC_Consulter
+Admin --> UC_GerEtu
+@enduml
+
+
+@startuml UC01_Saisir_Notes
+left to right direction
+
+title Diagramme de cas d'utilisation de Saisir les notes
+
+actor Enseignant
+actor "Responsable de Module" as RM
+
+rectangle "Système de Gestion des Notes (SGN)" {
+  usecase (UC_Select) as "Sélectionner module\net évaluation"
+  usecase (UC_SaisirN) as "Saisir notes"
+  usecase (UC_ValiderN) as "Valider notes"
+  usecase (UC_EnregN) as "Enregistrer notes"
+  usecase (UC_Notif) as "Notifier responsable"
+  usecase (UC_AffichList) as "Afficher liste\nétudiants"
+}
+
+Enseignant --> UC_Select
+UC_Select --> UC_AffichList
+UC_Select --> UC_SaisirN
+UC_SaisirN --> UC_ValiderN
+UC_ValiderN --> UC_EnregN
+UC_EnregN --> UC_Notif
+RM <-- UC_Notif
+@enduml
+
+
+@startuml Diagramme_Sequence_Saisie_Note
+title Séquence de saisie des notes
+
+actor Enseignant
+participant "Interface\nSaisie Notes" as IHM
+participant "Contrôleur\nSaisie" as Ctrl
+participant "Service\nValidation" as Val
+participant "Service\nPersistence" as Persist
+database "Base de Données\nMySQL" as BDD
+
+Enseignant -> IHM : Accéder formulaire saisie
+IHM -> Ctrl : Demander liste modules
+Ctrl -> BDD : Récupérer modules
+BDD --> Ctrl : Liste modules
+Ctrl --> IHM : Afficher modules
+
+Enseignant -> IHM : Saisir notes étudiants
+IHM -> Ctrl : Soumettre notes
+Ctrl -> Val : Valider notes
+Val -> BDD : Vérifier contraintes
+BDD --> Val : OK/KO
+
+alt Notes valides
+    Val --> Ctrl : Validation OK
+    Ctrl -> Persist : Enregistrer notes
+    Persist -> BDD : INSERT notes
+    BDD --> Persist : Confirmation
+    Persist --> Ctrl : Succès
+    Ctrl --> IHM : Notes enregistrées
+    IHM --> Enseignant : Confirmation
+else Notes invalides
+    Val --> Ctrl : Erreur validation
+    Ctrl --> IHM : Message d'erreur
+    IHM --> Enseignant : Afficher erreurs
+end
+@enduml
+
+
+@startuml Diagramme_Activite_Calcul
+start
+:Calculer moyennes modules;
+
+if (Moyenne >= 10 ?) then (Oui)
+  :Module acquis;
+  :Attribuer crédits;
+else (Non)
+  :Vérifier compensation;
+  if (Compensation OK ?) then (Oui)
+    :Module compensé;
+    :Attribuer crédits;
+  else (Non)
+    :Module non acquis;
+  endif
+endif
+
+:Calcul moyenne générale;
+
+if (Conditions validées ?) then (Oui)
+  :Admis;
+else (Non)
+  if (Moyenne >= 8 ?) then (Oui)
+    :Rattrapage;
+  else (Non)
+    :Refusé;
+  endif
+endif
+stop
+@enduml
+
+
+@startuml UC_Detail_Gestion_Notes
+top to bottom direction
+
+title Diagramme détaillé de cas d'utilisation - Gestion des Notes
+
+actor Étudiant
+actor Enseignant
+actor "Responsable de Module" as RM
+actor "Responsable de Formation" as RF
+actor "Administrateur Scolarité" as Admin
+actor "Système de Notification" as Notif
+
+rectangle "Système de Gestion des Notes (SGN)" as SGN_detail {
+  
+  package "Gestion des Notes" {
+    usecase (UC_Saisir) as "Saisir les notes\ndes étudiants"
+    usecase (UC_Valider) as "Valider les notes\nsaisies"
+    usecase (UC_ModifNote) as "Modifier les notes"
+    usecase (UC_Consulter) as "Consulter les notes"
+  }
+
+  package "Calcul et Délibération" {
+    usecase (UC_CalcMoy) as "Calculer les\nmoyennes"
+    usecase (UC_Deliberer) as "Lancer la\ndélibération"
+    usecase (UC_Compenser) as "Appliquer la\ncompensation"
+    usecase (UC_GenPV) as "Générer PV\nde délibération"
+  }
+
+  package "Consultation et Rapports" {
+    usecase (UC_ConsultEtu) as "Consulter\nses notes"
+    usecase (UC_TelRel) as "Télécharger\nrelevé"
+    usecase (UC_Stat) as "Voir statistiques"
+  }
+
+  package "Administration" {
+    usecase (UC_GerEtu) as "Gérer les\nétudiants"
+    usecase (UC_GerMod) as "Gérer les\nmodules"
+    usecase (UC_Config) as "Configurer\nsystème"
+  }
+}
+
+' Liens acteurs - cas d'utilisation
+Enseignant --> UC_Saisir
+Enseignant --> UC_ModifNote
+Enseignant --> UC_Consulter
+
+RM --> UC_Valider
+RM --> UC_CalcMoy
+RM --> UC_Consulter
+
+RF --> UC_Deliberer
+RF --> UC_Compenser
+RF --> UC_GenPV
+RF --> UC_Stat
+
+Étudiant --> UC_ConsultEtu
+Étudiant --> UC_TelRel
+
+Admin --> UC_GerEtu
+Admin --> UC_GerMod
+Admin --> UC_Config
+
+' Relations entre cas d'utilisation
+UC_Saisir ..> UC_Valider : <<include>>
+UC_Valider ..> UC_CalcMoy : <<include>>
+UC_CalcMoy ..> UC_Deliberer : <<include>>
+UC_Deliberer ..> UC_Compenser : <<extend>>
+UC_Deliberer ..> UC_GenPV : <<include>>
+
+UC_ModifNote ..> UC_Valider : <<include>>
+UC_ConsultEtu --> UC_TelRel : peut aussi
+
+@enduml
+
+
+@startuml UC_Detail_Sequence_Deliberation
+title Séquence détaillée - Processus de Délibération
+
+actor "Responsable de Formation" as RF
+participant "Interface\nDélibération" as IHM
+participant "Service\nDélibération" as Serv
+participant "Service\nCalcul" as Calc
+participant "Service\nCompensation" as Comp
+database "Base de Données" as BDD
+participant "Système\nNotification" as Notif
+
+RF -> IHM : Demander délibération
+IHM -> Serv : Récupérer étudiants et notes
+Serv -> BDD : SELECT étudiants, notes, modules
+BDD --> Serv : Données retournées
+
+Serv -> Calc : Calculer moyennes générales
+Calc -> BDD : Récupérer coefficients
+BDD --> Calc : Coefficients
+Calc --> Serv : Moyennes calculées
+
+Serv -> Comp : Appliquer compensations
+Comp -> BDD : Vérifier conditions compensation
+BDD --> Comp : Conditions
+Comp --> Serv : Résultats compensation
+
+Serv -> BDD : Mettre à jour statuts étudiants
+BDD --> Serv : MAJ confirmée
+
+alt Délibération valide
+    Serv -> IHM : Préparer PV
+    IHM --> RF : Afficher PV
+    RF -> IHM : Valider et signer
+    Serv -> BDD : Enregistrer PV officiel
+    Serv -> Notif : Notifier résultats
+    Notif --> RF : Confirmation envoi
+else Erreur lors calcul
+    Serv --> IHM : Message d'erreur
+    IHM --> RF : Afficher erreur
+end
+
+@enduml
